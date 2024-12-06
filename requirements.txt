@@ -3,7 +3,7 @@
 # Core dependencies
 torch>=2.0.0
 torch-geometric>=2.3.0
-#torch-scatter>=2.1.1
+torch-scatter>=2.1.1
 numpy<2
 scipy>=1.7.0
 networkx>=2.6.0

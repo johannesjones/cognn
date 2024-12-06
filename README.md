@@ -2,14 +2,46 @@
 
 CoGNN is a PyTorch implementation of Cooperative Graph Neural Networks, which enable dynamic message passing where nodes can choose their communication strategies.
 
+## Requirements
+
+- Python 3.10
+- PyTorch 2.x
+- CUDA (optional, for GPU support)
+
 ## Installation
 
-```bash
-# Basic installation
-pip install cognn
+Since this package is not yet available on PyPI, you can install it in two ways:
 
-# Install with development dependencies
-pip install cognn[dev]
+### Option 1: Local Installation
+Clone the repository and install in development mode:
+```bash
+# Clone repository
+git clone https://github.com/yourusername/cognn.git
+cd cognn
+
+# Create and activate virtual environment (recommended)
+conda create -p .envs/dev_env python=3.9 # or any python version up to 3.11
+conda activate .envs/dev_env 
+
+# Install PyTorch and PyG dependencies
+conda install pytorch torchvision torchaudio -c pytorch
+conda install pyg pytorch-scatter -c pyg
+
+# Install remaining requirements
+pip install -r requirements.txt
+
+# Install package in development mode
+pip install -e .
+
+```
+
+### Option 2: Direct Usage
+Copy the cognn directory into your project:
+
+```bash
+
+cp -r cognn/ your_project/
+
 ```
 
 ## Quick Start
@@ -217,31 +249,34 @@ git clone https://github.com/yourusername/cognn.git
 cd cognn
 
 # Create virtual environment
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
+conda create -p .envs/dev_env python=3.9 # or any python version up to 3.11
+conda activate .envs/dev_env 
+
+# Install PyTorch and PyG dependencies
+conda install pytorch torchvision torchaudio -c pytorch
+conda install pyg pytorch-scatter -c pyg
 
 # Install development dependencies
-pip install -e ".[dev]"
+pip install -r requirements.txt
 
-# Run tests
+# Install package in development mode
+pip install -e .
+
+# Run all tests
 pytest tests/
+
+# Run specific test categories
+pytest tests/test_models/
+pytest tests/test_encoders/
+pytest tests/test_examples/
+
+# Run with coverage report
+pytest --cov=cognn tests/
 
 # Format code
 black cognn/
 isort cognn/
 ```
-
-## Citation
-
-```bibtex
-@inproceedings{cognn2024,
-    title={Cooperative Graph Neural Networks},
-    author={Your Name},
-    booktitle={Conference},
-    year={2024}
-}
-```
-
 
 ## Detailed Documentation
 
@@ -633,6 +668,7 @@ Run any example using:
 ```bash
 python -m cognn.examples.basic.node_classification
 
+```
 
 ## Acknowledgments
 
