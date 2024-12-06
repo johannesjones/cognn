@@ -241,43 +241,6 @@ model = CoGNN(
 )
 ```
 
-## Development
-
-```bash
-# Clone repository
-git clone https://github.com/yourusername/cognn.git
-cd cognn
-
-# Create virtual environment
-conda create -p .envs/dev_env python=3.9 # or any python version up to 3.11
-conda activate .envs/dev_env 
-
-# Install PyTorch and PyG dependencies
-conda install pytorch torchvision torchaudio -c pytorch
-conda install pyg pytorch-scatter -c pyg
-
-# Install development dependencies
-pip install -r requirements.txt
-
-# Install package in development mode
-pip install -e .
-
-# Run all tests
-pytest tests/
-
-# Run specific test categories
-pytest tests/test_models/
-pytest tests/test_encoders/
-pytest tests/test_examples/
-
-# Run with coverage report
-pytest --cov=cognn tests/
-
-# Format code
-black cognn/
-isort cognn/
-```
-
 ## Detailed Documentation
 
 ### Architecture Components
@@ -642,24 +605,31 @@ pytest tests/test_examples/
 
 # Run with coverage report
 pytest --cov=cognn tests/
+```
+
+## Format code
+```bash
+black cognn/
+isort cognn/
+```
 
 
-### Getting Help
+## Getting Help
 
-## Examples
+### Examples
 Comprehensive examples can be found in the `examples/` directory:
 
-### Basic Examples
+#### Basic Examples
 - Node classification (`examples/basic/node_classification.py`)
 - Graph classification (`examples/basic/graph_classification.py`)
 - Link prediction (`examples/basic/link_prediction.py`)
 
-### Advanced Examples
+#### Advanced Examples
 - Heterogeneous graphs (`examples/advanced/heterogeneous_graphs.py`)
 - Dynamic graphs (`examples/advanced/dynamic_graphs.py`)
 - Multi-task learning (`examples/advanced/multi_task.py`)
 
-### Benchmarks
+#### Benchmarks
 - Cora (`examples/benchmarks/cora.py`)
 - PROTEINS (`examples/benchmarks/proteins.py`)
 - Molecular graphs (`examples/benchmarks/molecules.py`)
