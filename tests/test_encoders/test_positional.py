@@ -1,26 +1,14 @@
-# tests/test_encoders/test_positional.py
-import torch
 import pytest
-from encoders import LapPEEncoder, RWSEEncoder
-from torch_geometric.utils import get_laplacian
+import torch
+
+from cognn.encoders import LapPEEncoder, RWSEEncoder
+from cognn.utils import get_laplacian_pe, get_random_walk_features
 
 
 @pytest.fixture
-def sample_laplacian_data():
-    num_nodes = 10
-    x = torch.randn(num_nodes, 16)
-    eigvals = torch.randn(num_nodes)
-    eigvecs = torch.randn(num_nodes, num_nodes)
-    return x, eigvals, eigvecs
-
-
-@pytest.fixture
-def sample_rw_data():
-    num_nodes = 10
-    x = torch.randn(num_nodes, 16)
-    num_steps = 20
-    rw_landings = torch.randn(num_nodes, num_steps)
-    return x, rw_landings
+def laplacian_inputs(sample_graph):
+    eigvals, eigvecs = get_laplacian_pe(sample_graph.edge_index, 10, max_freqs=10)
+    return sample_graph.x, eigvals, eigvecs
 
 
 class TestLapPEEncoder:
@@ -28,31 +16,62 @@ class TestLapPEEncoder:
         encoder = LapPEEncoder(dim_pe=16)
         assert encoder.dim_pe == 16
         assert encoder.max_freqs == 10  # default value
+        assert encoder.output_dim == 16
 
-    def test_forward_pass(self, sample_laplacian_data):
-        x, eigvals, eigvecs = sample_laplacian_data
-        encoder = LapPEEncoder(dim_pe=16)
-        out = encoder(x, eigvals, eigvecs)
-        assert out.size() == (10, 16)
+    @pytest.mark.parametrize("model", ["DeepSet", "Transformer"])
+    @pytest.mark.parametrize("n_layers", [1, 2, 3])
+    def test_forward_pass(self, model, n_layers, laplacian_inputs):
+        x, eigvals, eigvecs = laplacian_inputs
+        encoder = LapPEEncoder(dim_pe=16, model=model, n_layers=n_layers)
+        out = encoder(x, eigvals=eigvals, eigvecs=eigvecs)
+        assert out.shape == (10, 16)
+        assert torch.isfinite(out).all()
 
-    def test_with_batch_norm(self, sample_laplacian_data):
-        x, eigvals, eigvecs = sample_laplacian_data
+    def test_with_batch_norm(self, laplacian_inputs):
+        x, eigvals, eigvecs = laplacian_inputs
         encoder = LapPEEncoder(dim_pe=16, batch_norm=True)
-        out = encoder(x, eigvals, eigvecs)
-        assert out.size() == (10, 16)
+        assert encoder(x, eigvals=eigvals, eigvecs=eigvecs).shape == (10, 16)
 
-    def test_different_models(self, sample_laplacian_data):
-        x, eigvals, eigvecs = sample_laplacian_data
+    @pytest.mark.parametrize("eigval_shape", ["k", "n_k", "n_k_1"])
+    def test_accepted_eigenvalue_shapes(self, eigval_shape, laplacian_inputs):
+        x, eigvals, eigvecs = laplacian_inputs
+        given = {"k": eigvals[0], "n_k": eigvals, "n_k_1": eigvals.unsqueeze(-1)}
+        encoder = LapPEEncoder(dim_pe=16, use_sign_flip=False).eval()
+        expected = encoder(x, eigvals=eigvals, eigvecs=eigvecs)
+        out = encoder(x, eigvals=given[eigval_shape], eigvecs=eigvecs)
+        assert torch.allclose(out, expected)
 
-        # Test DeepSet model
-        encoder_deepset = LapPEEncoder(dim_pe=16, model="DeepSet")
-        out_deepset = encoder_deepset(x, eigvals, eigvecs)
+    def test_computed_on_the_fly_matches_precomputed(
+        self, sample_graph, laplacian_inputs
+    ):
+        x, eigvals, eigvecs = laplacian_inputs
+        encoder = LapPEEncoder(dim_pe=16).eval()
+        on_the_fly = encoder(x, edge_index=sample_graph.edge_index)
+        assert torch.allclose(on_the_fly, encoder(x, eigvals=eigvals, eigvecs=eigvecs))
 
-        # Test Transformer model
-        encoder_transformer = LapPEEncoder(dim_pe=16, model="Transformer")
-        out_transformer = encoder_transformer(x, eigvals, eigvecs)
+    def test_requires_inputs(self, sample_graph):
+        with pytest.raises(ValueError, match="eigvals"):
+            LapPEEncoder()(sample_graph.x)
 
-        assert out_deepset.size() == out_transformer.size()
+    def test_small_graphs_are_padded(self, sample_batch):
+        """Graphs with fewer nodes than max_freqs must not produce NaNs."""
+        encoder = LapPEEncoder(dim_pe=16, max_freqs=10)
+        out = encoder(
+            sample_batch.x, edge_index=sample_batch.edge_index, batch=sample_batch.batch
+        )
+        assert out.shape == (sample_batch.num_nodes, 16)
+        assert torch.isfinite(out).all()
+
+    def test_sign_flip_only_in_training(self, laplacian_inputs):
+        x, eigvals, eigvecs = laplacian_inputs
+        encoder = LapPEEncoder(dim_pe=16).eval()
+        a = encoder(x, eigvals=eigvals, eigvecs=eigvecs)
+        b = encoder(x, eigvals=eigvals, eigvecs=eigvecs)
+        assert torch.equal(a, b)
+
+    def test_invalid_model(self):
+        with pytest.raises(ValueError):
+            LapPEEncoder(model="CNN")
 
 
 class TestRWSEEncoder:
@@ -61,21 +80,22 @@ class TestRWSEEncoder:
         assert encoder.dim_pe == 28
         assert encoder.num_steps == 20  # default value
 
-    def test_forward_pass(self, sample_rw_data):
-        x, rw_landings = sample_rw_data
-        encoder = RWSEEncoder(dim_pe=28)
-        out = encoder(x, rw_landings)
-        assert out.size() == (10, 28)
+    @pytest.mark.parametrize("model", ["Linear", "MLP"])
+    def test_forward_pass(self, model, sample_graph):
+        rw = get_random_walk_features(sample_graph.edge_index, 10, num_steps=20)
+        encoder = RWSEEncoder(dim_pe=28, model=model)
+        assert encoder(sample_graph.x, rw_landings=rw).shape == (10, 28)
 
-    def test_different_models(self, sample_rw_data):
-        x, rw_landings = sample_rw_data
+    def test_computed_on_the_fly_matches_precomputed(self, sample_graph):
+        rw = get_random_walk_features(sample_graph.edge_index, 10, num_steps=20)
+        encoder = RWSEEncoder(dim_pe=28).eval()
+        on_the_fly = encoder(sample_graph.x, edge_index=sample_graph.edge_index)
+        assert torch.allclose(on_the_fly, encoder(sample_graph.x, rw_landings=rw))
 
-        # Test Linear model
-        encoder_linear = RWSEEncoder(dim_pe=28, model="Linear")
-        out_linear = encoder_linear(x, rw_landings)
+    def test_requires_inputs(self, sample_graph):
+        with pytest.raises(ValueError, match="rw_landings"):
+            RWSEEncoder()(sample_graph.x)
 
-        # Test MLP model
-        encoder_mlp = RWSEEncoder(dim_pe=28, model="MLP")
-        out_mlp = encoder_mlp(x, rw_landings)
-
-        assert out_linear.size() == out_mlp.size()
+    def test_invalid_model(self):
+        with pytest.raises(ValueError):
+            RWSEEncoder(model="Transformer")
