@@ -1,10 +1,20 @@
+from typing import Optional
+
 import torch
 import torch.nn as nn
-from encoders.base import BaseEncoder
+
+from .base import BaseEncoder
 
 
 class AtomEncoder(BaseEncoder):
-    """Atom feature encoder."""
+    """Embeds categorical atom features.
+
+    Column 0 of ``x`` is the atom type, column 1 the chirality tag; further
+    columns are ignored.  The encoder embeds ``x`` itself, so CoGNN does not
+    apply a linear projection to ``x``.
+    """
+
+    replaces_features = True
 
     def __init__(
         self,
@@ -16,30 +26,17 @@ class AtomEncoder(BaseEncoder):
         super().__init__()
         self.dim_pe = dim_pe
 
-        # Atom type embedding
         self.atom_embedding = nn.Embedding(num_atom_types, dim_pe)
-
-        # Chirality embedding
         self.chirality_embedding = nn.Embedding(num_chirality_types, dim_pe)
-
         self.dropout = nn.Dropout(dropout)
-
-        # Output projection
         self.output_proj = nn.Linear(dim_pe * 2, dim_pe)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Split features
-        atom_type = x[:, 0].long()
-        chirality = x[:, 1].long()
-
-        # Get embeddings
-        atom_emb = self.atom_embedding(atom_type)
-        chirality_emb = self.chirality_embedding(chirality)
-
-        # Combine and project
-        h = torch.cat([atom_emb, chirality_emb], dim=-1)
-        h = self.output_proj(h)
-
+    def forward(
+        self, x: torch.Tensor, edge_index: Optional[torch.Tensor] = None, **kwargs
+    ) -> torch.Tensor:
+        atom_emb = self.atom_embedding(x[:, 0].long())
+        chirality_emb = self.chirality_embedding(x[:, 1].long())
+        h = self.output_proj(torch.cat([atom_emb, chirality_emb], dim=-1))
         return self.dropout(h)
 
     @property
@@ -47,8 +44,14 @@ class AtomEncoder(BaseEncoder):
         return self.dim_pe
 
 
-class BondEncoder(BaseEncoder):
-    """Bond feature encoder."""
+class BondEncoder(nn.Module):
+    """Embeds categorical bond features; an *edge* encoder.
+
+    Column 0 of ``edge_attr`` is the bond type, column 1 the bond direction /
+    stereo tag.  Use it through the ``edge_encoder`` argument of CoGNN::
+
+        CoGNN(..., edge_encoder=lambda dim: BondEncoder(dim_pe=dim))
+    """
 
     def __init__(
         self,
@@ -60,30 +63,15 @@ class BondEncoder(BaseEncoder):
         super().__init__()
         self.dim_pe = dim_pe
 
-        # Bond type embedding
         self.bond_embedding = nn.Embedding(num_bond_types, dim_pe)
-
-        # Bond direction embedding
         self.direction_embedding = nn.Embedding(num_bond_dirs, dim_pe)
-
         self.dropout = nn.Dropout(dropout)
-
-        # Output projection
         self.output_proj = nn.Linear(dim_pe * 2, dim_pe)
 
     def forward(self, edge_attr: torch.Tensor) -> torch.Tensor:
-        # Split features
-        bond_type = edge_attr[:, 0].long()
-        bond_dir = edge_attr[:, 1].long()
-
-        # Get embeddings
-        type_emb = self.bond_embedding(bond_type)
-        dir_emb = self.direction_embedding(bond_dir)
-
-        # Combine and project
-        h = torch.cat([type_emb, dir_emb], dim=-1)
-        h = self.output_proj(h)
-
+        type_emb = self.bond_embedding(edge_attr[:, 0].long())
+        dir_emb = self.direction_embedding(edge_attr[:, 1].long())
+        h = self.output_proj(torch.cat([type_emb, dir_emb], dim=-1))
         return self.dropout(h)
 
     @property

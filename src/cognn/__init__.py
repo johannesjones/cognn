@@ -1,21 +1,26 @@
-# cognn/__init__.py
-from models import CoGNN, CoGNNConfig
-from encoders import (
+"""CoGNN: Cooperative Graph Neural Networks."""
+
+from .encoders import (
+    AtomEncoder,
     BaseEncoder,
+    BondEncoder,
+    CentralityEncoder,
+    DegreeEncoder,
+    FourierEncoder,
     LapPEEncoder,
+    MultiEncoder,
     RWSEEncoder,
     SpectralEncoder,
-    FourierEncoder,
-    DegreeEncoder,
-    CentralityEncoder,
-    AtomEncoder,
-    BondEncoder,
-    MultiEncoder,
+    get_encoder,
 )
-from utils import (
-    get_laplacian_features,
-    get_random_walk_features,
+from .models import CoGNN, CoGNNConfig
+from .utils import (
+    AddLaplacianPE,
+    AddRandomWalkSE,
     get_centrality_scores,
+    get_laplacian_features,
+    get_laplacian_pe,
+    get_random_walk_features,
     get_structural_features,
 )
 
@@ -34,8 +39,12 @@ __all__ = [
     "AtomEncoder",
     "BondEncoder",
     "MultiEncoder",
+    "get_encoder",
     "get_laplacian_features",
+    "get_laplacian_pe",
     "get_random_walk_features",
     "get_centrality_scores",
     "get_structural_features",
+    "AddLaplacianPE",
+    "AddRandomWalkSE",
 ]

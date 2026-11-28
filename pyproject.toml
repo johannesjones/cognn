@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,5 +7,47 @@ name = "cognn"
 version = "0.1.0"
 description = "Cooperative Graph Neural Networks"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = {text = "MIT"}
+authors = [{name = "Johannes Jones"}]
+dependencies = [
+    "torch>=2.0",
+    "torch-geometric>=2.4",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "networkx>=2.6",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+examples = [
+    "scikit-learn>=1.0",
+    "rdkit",  # needed by torch_geometric.datasets.MoleculeNet
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=3.0",
+    "black>=22.0",
+    "isort>=5.10",
+    "scikit-learn>=1.0",
+]
+
+[project.urls]
+Repository = "https://github.com/johannesjones/cognn"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The repository root is added so the tests can import the `examples` scripts.
+pythonpath = ["."]
+markers = [
+    "network: test downloads a dataset (deselect with -m 'not network')",
+]
+
+[tool.black]
+line-length = 88
+
+[tool.isort]
+profile = "black"

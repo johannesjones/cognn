@@ -57,3 +57,8 @@ logs/
 # Jupyter Notebook
 .ipynb_checkpoints
 *.ipynb
+# Local installers
+*.sh.download
+Anaconda3-*.sh
+Miniconda3-*.sh
+get-pip.py
