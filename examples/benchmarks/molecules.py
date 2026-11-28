@@ -24,7 +24,7 @@ DATA_ROOT = os.environ.get("COGNN_DATA", os.path.expanduser("~/.cognn/data"))
 
 
 class MoleculePredictor(torch.nn.Module):
-    """CoGNN with atom/bond type embeddings and mean pooling.
+    """CoGNN with atom/bond type embeddings and sum pooling.
 
     PyG's SMILES featurisation stores the atomic number and chirality tag in
     the first two columns of ``x`` and the bond type and stereo tag in the
@@ -50,8 +50,14 @@ class MoleculePredictor(torch.nn.Module):
             config={
                 "env_layers": num_layers,
                 "env_hidden_dim": hidden_dim,
-                "pool": "mean",
+                # Solubility depends on molecule size, which mean pooling
+                # discards; sum pooling keeps it.
+                "pool": "sum",
                 "dec_layers": 2,
+                "skip": True,
+                "layer_norm": True,
+                "env_dropout": 0.0,
+                "act_dropout": 0.0,
             },
         )
 
@@ -79,7 +85,11 @@ class MoleculesExperiment:
         self.test_loader = DataLoader(dataset[n_train + n_val :], batch_size=32)
 
         self.model = MoleculePredictor(
-            num_tasks=dataset.num_classes, hidden_dim=hidden_dim, num_layers=num_layers
+            # ESOL is a regression task: one target column per molecule.
+            # (dataset.num_classes would count the distinct target values.)
+            num_tasks=dataset[0].y.size(-1),
+            hidden_dim=hidden_dim,
+            num_layers=num_layers,
         ).to(self.device)
         self.optimizer = torch.optim.Adam(self.model.parameters(), lr=0.001)
         self.criterion = torch.nn.MSELoss()
