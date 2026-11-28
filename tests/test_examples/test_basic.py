@@ -69,3 +69,13 @@ def test_proteins_benchmark():
 
     results = run_proteins_benchmark(k_folds=2, epochs=1)
     assert len(results["accuracies"]) == 2
+
+
+def test_molecules_benchmark():
+    pytest.importorskip("sklearn")
+    pytest.importorskip("rdkit")
+    from examples.benchmarks.molecules import run_molecules_benchmark
+
+    results = run_molecules_benchmark(epochs=2)
+    assert results["test_mae"] > 0
+    assert len(results["training_history"]["train_loss"]) == 2
